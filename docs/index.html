@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Open Documentation</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #f3f7fa;
+      --surface: #ffffff;
+      --text: #142633;
+      --muted: #496171;
+      --line: #c4d6e1;
+      --accent: #007399;
+      --on-accent: #ffffff;
+      --hover: #edf7fb;
+      --error: #ab2b34;
+      font-family: system-ui, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #10171c;
+        --surface: #19242b;
+        --text: #e6f1f7;
+        --muted: #b1c0cc;
+        --line: #47606e;
+        --accent: #89cee7;
+        --on-accent: #102733;
+        --hover: #223946;
+        --error: #ffaab0;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      display: grid;
+      min-height: 100vh;
+      min-height: 100svh;
+      place-items: center;
+      margin: 0;
+      padding: 1rem;
+      background: var(--background);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    main {
+      width: min(100%, 29rem);
+      padding: clamp(1.25rem, 5vw, 2rem);
+      border: 1px solid var(--line);
+      border-radius: 1.125rem;
+      background: var(--surface);
+      box-shadow: 0 .625rem 2rem rgb(0 27 46 / 8%);
+    }
+
+    h1 {
+      margin: 0 0 1.25rem;
+      font-size: clamp(1.5rem, 5vw, 1.875rem);
+      line-height: 1.15;
+    }
+
+    .choices { display: grid; gap: .65rem; }
+
+    .action {
+      display: block;
+      width: 100%;
+      min-height: 2.875rem;
+      padding: .65rem .9rem;
+      border: 1px solid var(--line);
+      border-radius: .55rem;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 650;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .action:hover { background: var(--hover); }
+
+    .action-primary, .action-primary:hover {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .action-primary:hover { filter: brightness(.9); }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    form { margin-top: 1rem; }
+    label { display: block; font-weight: 650; }
+
+    input {
+      display: block;
+      width: 100%;
+      min-height: 2.875rem;
+      margin-top: .35rem;
+      padding: .65rem .75rem;
+      border: 1px solid var(--line);
+      border-radius: .55rem;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+
+    .hint { margin: .4rem 0 .8rem; color: var(--muted); font-size: .875rem; }
+    .error { margin: .625rem 0; color: var(--error); }
+
+    .text-action {
+      display: inline-flex;
+      min-height: 2.75rem;
+      align-items: center;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      cursor: pointer;
+      font: inherit;
+      font-size: .875rem;
+      text-align: left;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="launcher-title">Open Documentation</h1>
+    <p class="error" id="invalid-link" role="alert" hidden>This documentation link is invalid. Copy it again from the guide.</p>
+    <div id="opening-options" hidden>
+      <div class="choices">
+        <a class="action action-primary" id="open-app">Open in Home Assistant app</a>
+        <button class="action" id="open-browser" type="button">Open in browser</button>
+      </div>
+      <button class="text-action" id="change-address" type="button" hidden>Change Home Assistant address</button>
+      <form id="browser-address" hidden>
+        <label id="address-label" for="address">Home Assistant address</label>
+        <input id="address" type="url" placeholder="https://homeassistant.example.com" required
+          autocomplete="url" spellcheck="false" aria-describedby="address-hint address-error">
+        <p class="hint" id="address-hint">This browser remembers the address for future links.</p>
+        <p class="error" id="address-error" role="alert" hidden>Enter your Home Assistant URL, starting with https:// or http://.</p>
+        <button class="action action-primary" id="submit-address" type="submit">Open Documentation</button>
+      </form>
+    </div>
+    <noscript><p>Enable JavaScript to open this documentation link.</p></noscript>
+  </main>
+  <script>
+    (() => {
+      const panelPath = '/60e09302_documentation';
+      const addressKey = 'documentation.homeAssistantOrigin';
+      const guidePattern = /^(?:(lv|ru)\/)?[a-z0-9][a-z0-9_-]*\.html$/;
+      const sectionPattern = /^[\p{L}\p{M}\p{N}_.:-]+$/u;
+      const localizedLabels = {
+        lv: {
+          'launcher-title': 'Atvērt dokumentāciju',
+          'invalid-link': 'Dokumentācijas saite nav derīga. Vēlreiz nokopējiet saiti no rokasgrāmatas.',
+          'open-app': 'Atvērt lietotnē Home Assistant',
+          'open-browser': 'Atvērt pārlūkprogrammā',
+          'change-address': 'Mainīt Home Assistant adresi',
+          'address-label': 'Home Assistant adrese',
+          'address-hint': 'Pārlūkprogramma atcerēsies šo adresi nākamajām saitēm.',
+          'address-error': 'Ievadiet Home Assistant adresi, kas sākas ar https:// vai http://.',
+          'submit-address': 'Atvērt dokumentāciju'
+        },
+        ru: {
+          'launcher-title': 'Открыть документацию',
+          'invalid-link': 'Ссылка на документацию недействительна. Скопируйте её ещё раз из руководства.',
+          'open-app': 'Открыть в приложении Home Assistant',
+          'open-browser': 'Открыть в браузере',
+          'change-address': 'Изменить адрес Home Assistant',
+          'address-label': 'Адрес Home Assistant',
+          'address-hint': 'Этот браузер запомнит адрес для следующих ссылок.',
+          'address-error': 'Введите адрес Home Assistant, начинающийся с https:// или http://.',
+          'submit-address': 'Открыть документацию'
+        }
+      };
+      const englishLabels = Object.fromEntries(Object.keys(localizedLabels.lv).map((id) => [
+        id, document.getElementById(id).textContent
+      ]));
+      const options = document.getElementById('opening-options');
+      const invalidLink = document.getElementById('invalid-link');
+      const openApp = document.getElementById('open-app');
+      const openBrowser = document.getElementById('open-browser');
+      const changeAddress = document.getElementById('change-address');
+      const browserAddress = document.getElementById('browser-address');
+      const address = document.getElementById('address');
+      const addressError = document.getElementById('address-error');
+      let destination;
+      let rememberedAddress;
+
+      function parseAddress(value) {
+        const input = value.trim();
+        if (!/^https?:\/\/[^/]/i.test(input) || /[\s\\\u0000-\u001f\u007f]/u.test(input)) return null;
+        try {
+          const url = new URL(input);
+          if (!url.hostname || url.username || url.password) return null;
+          return url.origin;
+        } catch {
+          return null;
+        }
+      }
+
+      try {
+        rememberedAddress = parseAddress(localStorage.getItem(addressKey) || '');
+      } catch {
+        rememberedAddress = null;
+      }
+
+      function showAddress() {
+        addressError.hidden = true;
+        address.value = rememberedAddress || '';
+        browserAddress.hidden = false;
+        address.focus();
+      }
+
+      openBrowser.addEventListener('click', () => {
+        if (!destination) return;
+        if (rememberedAddress) location.assign(new URL(destination, rememberedAddress));
+        else showAddress();
+      });
+      changeAddress.addEventListener('click', showAddress);
+
+      browserAddress.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const origin = parseAddress(address.value);
+        addressError.hidden = Boolean(origin);
+        if (!destination || !origin) return;
+        try {
+          localStorage.setItem(addressKey, origin);
+        } catch {
+          // The current link can still open in browsers that disable storage.
+        }
+        rememberedAddress = origin;
+        changeAddress.hidden = false;
+        location.assign(new URL(destination, origin));
+      });
+
+      function updateDestination() {
+        const fragment = location.hash.slice(1);
+        const params = new URLSearchParams(fragment);
+        const doc = params.get('doc');
+        const section = params.get('section');
+        const guide = doc && doc.length <= 150 ? guidePattern.exec(doc) : null;
+        const browserLanguage = (navigator.language || 'en').toLowerCase().split('-')[0];
+        const language = guide ? guide[1] || 'en' : browserLanguage;
+        const translated = language === 'lv' || language === 'ru';
+        const labels = translated ? localizedLabels[language] : englishLabels;
+        document.documentElement.lang = translated ? language : 'en';
+        for (const [id, label] of Object.entries(labels)) document.getElementById(id).textContent = label;
+        document.title = labels['launcher-title'];
+
+        const valid = !fragment || Boolean(guide
+          && Array.from(params.keys()).length === (section === null ? 1 : 2)
+          && (section === null || (section.length <= 256 && sectionPattern.test(section))));
+        options.hidden = !valid;
+        invalidLink.hidden = valid;
+        changeAddress.hidden = !rememberedAddress;
+        if (!valid) {
+          destination = undefined;
+          openApp.removeAttribute('href');
+          return;
+        }
+        const query = new URLSearchParams();
+        if (doc !== null) query.set('doc', doc);
+        if (section !== null) query.set('section', section);
+        destination = doc === null ? panelPath : `${panelPath}?${query}`;
+        openApp.href = `homeassistant://navigate${destination}`;
+      }
+
+      window.addEventListener('hashchange', updateDestination);
+      updateDestination();
+    })();
+  </script>
+</body>
+</html>
