@@ -9,12 +9,12 @@
     :root {
       color-scheme: light dark;
       --background: #f3f7fa;
-      --surface: #ffffff;
+      --surface: #fff;
       --text: #142633;
       --muted: #496171;
       --line: #c4d6e1;
       --accent: #007399;
-      --on-accent: #ffffff;
+      --on-accent: #fff;
       --hover: #edf7fb;
       --error: #ab2b34;
       font-family: system-ui, sans-serif;
@@ -50,21 +50,28 @@
     }
 
     main {
-      width: min(100%, 29rem);
-      padding: clamp(1.25rem, 5vw, 2rem);
+      width: min(100%, 26rem);
+      padding: 1.25rem;
       border: 1px solid var(--line);
-      border-radius: 1.125rem;
+      border-radius: 1rem;
       background: var(--surface);
       box-shadow: 0 .625rem 2rem rgb(0 27 46 / 8%);
     }
 
-    h1 {
-      margin: 0 0 1.25rem;
-      font-size: clamp(1.5rem, 5vw, 1.875rem);
-      line-height: 1.15;
-    }
-
+    h1 { margin: 0 0 1rem; font-size: 1.25rem; line-height: 1.25; }
+    p { margin: 0 0 .75rem; }
     .choices { display: grid; gap: .65rem; }
+    .hint { margin: .8rem 0 0; color: var(--muted); }
+    .error { margin: .8rem 0 0; color: var(--error); }
+
+    .origin {
+      display: block;
+      margin-bottom: 1rem;
+      padding: .65rem;
+      border: 1px solid var(--line);
+      border-radius: .55rem;
+      overflow-wrap: anywhere;
+    }
 
     .action {
       display: block;
@@ -83,198 +90,199 @@
     }
 
     .action:hover { background: var(--hover); }
-
     .action-primary, .action-primary:hover {
       border-color: var(--accent);
       background: var(--accent);
       color: var(--on-accent);
     }
-
     .action-primary:hover { filter: brightness(.9); }
-
-    :focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 3px;
-    }
-
-    form { margin-top: 1rem; }
-    label { display: block; font-weight: 650; }
-
-    input {
-      display: block;
-      width: 100%;
-      min-height: 2.875rem;
-      margin-top: .35rem;
-      padding: .65rem .75rem;
-      border: 1px solid var(--line);
-      border-radius: .55rem;
-      background: var(--surface);
-      color: var(--text);
-      font: inherit;
-    }
-
-    .hint { margin: .4rem 0 .8rem; color: var(--muted); font-size: .875rem; }
-    .error { margin: .625rem 0; color: var(--error); }
-
-    .text-action {
-      display: inline-flex;
-      min-height: 2.75rem;
-      align-items: center;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--accent);
-      cursor: pointer;
-      font: inherit;
-      font-size: .875rem;
-      text-align: left;
-      text-decoration: underline;
-    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   </style>
 </head>
 <body>
   <main>
-    <h1 id="launcher-title">Open Documentation</h1>
-    <p class="error" id="invalid-link" role="alert" hidden>This documentation link is invalid. Copy it again from the guide.</p>
-    <div id="opening-options" hidden>
+    <section id="share" aria-labelledby="share-title" hidden>
+      <h1 id="share-title">Open Documentation</h1>
       <div class="choices">
         <a class="action action-primary" id="open-app">Open in Home Assistant app</a>
-        <button class="action" id="open-browser" type="button">Open in browser</button>
+        <a class="action" id="open-browser" hidden>Open in browser</a>
       </div>
-      <button class="text-action" id="change-address" type="button" hidden>Change Home Assistant address</button>
-      <form id="browser-address" hidden>
-        <label id="address-label" for="address">Home Assistant address</label>
-        <input id="address" type="url" placeholder="https://homeassistant.example.com" required
-          autocomplete="url" spellcheck="false" aria-describedby="address-hint address-error">
-        <p class="hint" id="address-hint">This browser remembers the address for future links.</p>
-        <p class="error" id="address-error" role="alert" hidden>Enter your Home Assistant URL, starting with https:// or http://.</p>
-        <button class="action action-primary" id="submit-address" type="submit">Open Documentation</button>
-      </form>
-    </div>
+      <p class="hint" id="setup-hint" hidden>To use your browser, open Documentation in your own Home Assistant and choose Link this browser. Then open this link again in the same browser.</p>
+      <p class="hint" id="linked-status" role="status" hidden>This browser is linked. Future guide links can open here.</p>
+    </section>
+    <section id="pairing" aria-labelledby="pair-title" hidden>
+      <h1 id="pair-title">Link this browser</h1>
+      <p id="pair-hint">Save this Home Assistant address in this browser for future guide links.</p>
+      <p id="replace-hint" hidden>This replaces the Home Assistant address currently saved in this browser.</p>
+      <code class="origin" id="pair-origin" dir="ltr"></code>
+      <div class="choices">
+        <button class="action action-primary" id="save" type="button">Link this browser</button>
+        <button class="action" id="cancel" type="button">Cancel</button>
+      </div>
+      <p class="error" id="storage-error" role="alert" hidden>This browser could not save the address. Use a regular browser window with website storage enabled.</p>
+    </section>
+    <p class="error" id="invalid-link" role="alert" hidden>This documentation link is invalid. Open Documentation and copy the link again.</p>
     <noscript><p>Enable JavaScript to open this documentation link.</p></noscript>
   </main>
   <script>
     (() => {
       const panelPath = '/60e09302_documentation';
       const addressKey = 'documentation.homeAssistantOrigin';
-      const guidePattern = /^(?:(lv|ru)\/)?[a-z0-9][a-z0-9_-]*\.html$/;
+      const guidePattern = /^(?:(lv|ru)\/)?[a-z0-9][a-z0-9_-]*\.html$/i;
       const sectionPattern = /^[\p{L}\p{M}\p{N}_.:-]+$/u;
       const localizedLabels = {
         lv: {
-          'launcher-title': 'Atvērt dokumentāciju',
-          'invalid-link': 'Dokumentācijas saite nav derīga. Vēlreiz nokopējiet saiti no rokasgrāmatas.',
+          'share-title': 'Atvērt dokumentāciju',
           'open-app': 'Atvērt lietotnē Home Assistant',
           'open-browser': 'Atvērt pārlūkprogrammā',
-          'change-address': 'Mainīt Home Assistant adresi',
-          'address-label': 'Home Assistant adrese',
-          'address-hint': 'Pārlūkprogramma atcerēsies šo adresi nākamajām saitēm.',
-          'address-error': 'Ievadiet Home Assistant adresi, kas sākas ar https:// vai http://.',
-          'submit-address': 'Atvērt dokumentāciju'
+          'setup-hint': 'Lai lietotu pārlūku, atveriet dokumentāciju savā Home Assistant un izvēlieties Sasaistīt šo pārlūku. Pēc tam vēlreiz atveriet šo saiti tajā pašā pārlūkā.',
+          'linked-status': 'Šī pārlūkprogramma ir saistīta. Turpmāk rokasgrāmatu saites varat atvērt šeit.',
+          'pair-title': 'Sasaistīt šo pārlūku',
+          'pair-hint': 'Saglabājiet šo Home Assistant adresi šajā pārlūkprogrammā, lai atvērtu rokasgrāmatu saites.',
+          'replace-hint': 'Šī adrese aizstās pašreiz šajā pārlūkprogrammā saglabāto Home Assistant adresi.',
+          'save': 'Sasaistīt šo pārlūku',
+          'cancel': 'Atcelt',
+          'storage-error': 'Pārlūkprogramma nevarēja saglabāt adresi. Izmantojiet parastu pārlūkprogrammas logu, kurā ir atļauta vietņu datu glabāšana.',
+          'invalid-link': 'Dokumentācijas saite nav derīga. Atveriet dokumentāciju un vēlreiz nokopējiet saiti.'
         },
         ru: {
-          'launcher-title': 'Открыть документацию',
-          'invalid-link': 'Ссылка на документацию недействительна. Скопируйте её ещё раз из руководства.',
+          'share-title': 'Открыть документацию',
           'open-app': 'Открыть в приложении Home Assistant',
           'open-browser': 'Открыть в браузере',
-          'change-address': 'Изменить адрес Home Assistant',
-          'address-label': 'Адрес Home Assistant',
-          'address-hint': 'Этот браузер запомнит адрес для следующих ссылок.',
-          'address-error': 'Введите адрес Home Assistant, начинающийся с https:// или http://.',
-          'submit-address': 'Открыть документацию'
+          'setup-hint': 'Чтобы открывать ссылки в браузере, откройте документацию в своём Home Assistant и выберите «Подключить этот браузер». Затем снова откройте эту ссылку в том же браузере.',
+          'linked-status': 'Браузер привязан. Теперь ссылки на руководства можно открывать в нём.',
+          'pair-title': 'Подключить этот браузер',
+          'pair-hint': 'Сохраните этот адрес Home Assistant в браузере для открытия ссылок на руководства.',
+          'replace-hint': 'Этот адрес заменит адрес Home Assistant, сохранённый в браузере.',
+          'save': 'Подключить этот браузер',
+          'cancel': 'Отмена',
+          'storage-error': 'Браузеру не удалось сохранить адрес. Используйте обычное окно браузера, в котором разрешено хранение данных сайтов.',
+          'invalid-link': 'Ссылка на документацию недействительна. Откройте документацию и скопируйте ссылку ещё раз.'
         }
       };
-      const englishLabels = Object.fromEntries(Object.keys(localizedLabels.lv).map((id) => [
-        id, document.getElementById(id).textContent
-      ]));
-      const options = document.getElementById('opening-options');
-      const invalidLink = document.getElementById('invalid-link');
-      const openApp = document.getElementById('open-app');
-      const openBrowser = document.getElementById('open-browser');
-      const changeAddress = document.getElementById('change-address');
-      const browserAddress = document.getElementById('browser-address');
-      const address = document.getElementById('address');
-      const addressError = document.getElementById('address-error');
-      let destination;
-      let rememberedAddress;
+      const byId = (id) => document.getElementById(id);
+      const englishLabels = Object.fromEntries(Object.keys(localizedLabels.lv).map((id) => [id, byId(id).textContent]));
+      const share = byId('share');
+      const pairing = byId('pairing');
+      const openApp = byId('open-app');
+      const openBrowser = byId('open-browser');
+      const userAgent = navigator.userAgent || '';
+      const mobile = navigator.userAgentData?.mobile === true
+        || /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)
+        || (navigator.maxTouchPoints > 1 && (navigator.platform === 'MacIntel' || /Macintosh/i.test(userAgent)));
+      const browserLanguage = (navigator.language || 'en').toLowerCase().split('-')[0];
+      let pendingOrigin = null;
+      let savedOrigin = null;
 
-      function parseAddress(value) {
-        const input = value.trim();
-        if (!/^https?:\/\/[^/]/i.test(input) || /[\s\\\u0000-\u001f\u007f]/u.test(input)) return null;
+      function parseOrigin(value) {
+        if (!value || value.length > 300) return null;
         try {
-          const url = new URL(input);
-          if (!url.hostname || url.username || url.password) return null;
-          return url.origin;
+          const url = new URL(value);
+          if ((url.protocol === 'http:' || url.protocol === 'https:')
+            && (value === url.origin || value === `${url.origin}/`)) return url.origin;
         } catch {
           return null;
         }
+        return null;
       }
 
       try {
-        rememberedAddress = parseAddress(localStorage.getItem(addressKey) || '');
+        savedOrigin = parseOrigin(localStorage.getItem(addressKey));
       } catch {
-        rememberedAddress = null;
+        // App links remain available when local storage is unavailable.
       }
 
-      function showAddress() {
-        addressError.hidden = true;
-        address.value = rememberedAddress || '';
-        browserAddress.hidden = false;
-        address.focus();
+      function localize(language, titleId) {
+        const locale = language === 'lv' || language === 'ru' ? language : 'en';
+        const labels = locale === 'en' ? englishLabels : localizedLabels[locale];
+        document.documentElement.lang = locale;
+        document.title = labels[titleId];
+        for (const [id, label] of Object.entries(labels)) byId(id).textContent = label;
       }
 
-      openBrowser.addEventListener('click', () => {
-        if (!destination) return;
-        if (rememberedAddress) location.assign(new URL(destination, rememberedAddress));
-        else showAddress();
-      });
-      changeAddress.addEventListener('click', showAddress);
-
-      browserAddress.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const origin = parseAddress(address.value);
-        addressError.hidden = Boolean(origin);
-        if (!destination || !origin) return;
-        try {
-          localStorage.setItem(addressKey, origin);
-        } catch {
-          // The current link can still open in browsers that disable storage.
+      function showShare(destination, { follow = false, linked = false } = {}) {
+        pairing.hidden = true;
+        share.hidden = false;
+        byId('setup-hint').hidden = Boolean(savedOrigin);
+        byId('linked-status').hidden = !linked;
+        openApp.href = `homeassistant://navigate${destination}`;
+        openBrowser.hidden = !savedOrigin;
+        if (!savedOrigin) {
+          openBrowser.removeAttribute('href');
+          return;
         }
-        rememberedAddress = origin;
-        changeAddress.hidden = false;
-        location.assign(new URL(destination, origin));
-      });
+        const browserUrl = new URL(destination, savedOrigin).href;
+        openBrowser.href = browserUrl;
+        if (follow && !mobile) location.replace(browserUrl);
+      }
 
       function updateDestination() {
         const fragment = location.hash.slice(1);
         const params = new URLSearchParams(fragment);
+        const keys = Array.from(params.keys());
+        const invalid = byId('invalid-link');
+        pendingOrigin = null;
+        invalid.hidden = true;
+        pairing.hidden = true;
+        share.hidden = true;
+        byId('storage-error').hidden = true;
+
+        if (params.has('pair')) {
+          const language = params.get('lang');
+          localize(language || browserLanguage, 'pair-title');
+          pendingOrigin = parseOrigin(params.get('pair'));
+          history.replaceState(null, '', location.pathname + location.search);
+          if (!pendingOrigin || keys.length !== (language === null ? 1 : 2)
+            || (language !== null && !['en', 'lv', 'ru'].includes(language))) {
+            pendingOrigin = null;
+            invalid.hidden = false;
+            return;
+          }
+          byId('pair-origin').textContent = pendingOrigin;
+          byId('replace-hint').hidden = !savedOrigin || savedOrigin === pendingOrigin;
+          pairing.hidden = false;
+          return;
+        }
+
         const doc = params.get('doc');
         const section = params.get('section');
         const guide = doc && doc.length <= 150 ? guidePattern.exec(doc) : null;
-        const browserLanguage = (navigator.language || 'en').toLowerCase().split('-')[0];
-        const language = guide ? guide[1] || 'en' : browserLanguage;
-        const translated = language === 'lv' || language === 'ru';
-        const labels = translated ? localizedLabels[language] : englishLabels;
-        document.documentElement.lang = translated ? language : 'en';
-        for (const [id, label] of Object.entries(labels)) document.getElementById(id).textContent = label;
-        document.title = labels['launcher-title'];
-
-        const valid = !fragment || Boolean(guide
-          && Array.from(params.keys()).length === (section === null ? 1 : 2)
-          && (section === null || (section.length <= 256 && sectionPattern.test(section))));
-        options.hidden = !valid;
-        invalidLink.hidden = valid;
-        changeAddress.hidden = !rememberedAddress;
-        if (!valid) {
-          destination = undefined;
-          openApp.removeAttribute('href');
+        localize(guide ? guide[1]?.toLowerCase() || 'en' : browserLanguage, 'share-title');
+        if (!fragment) {
+          showShare(panelPath);
           return;
         }
-        const query = new URLSearchParams();
-        if (doc !== null) query.set('doc', doc);
+        if (!guide || keys.length !== (section === null ? 1 : 2)
+          || (section !== null && (section.length > 256 || !sectionPattern.test(section)))) {
+          invalid.hidden = false;
+          return;
+        }
+        const query = new URLSearchParams({ doc });
         if (section !== null) query.set('section', section);
-        destination = doc === null ? panelPath : `${panelPath}?${query}`;
-        openApp.href = `homeassistant://navigate${destination}`;
+        showShare(`${panelPath}?${query}`, { follow: true });
       }
+
+      byId('save').addEventListener('click', () => {
+        if (!pendingOrigin) return;
+        try {
+          localStorage.setItem(addressKey, pendingOrigin);
+        } catch {
+          byId('storage-error').hidden = false;
+          return;
+        }
+        savedOrigin = pendingOrigin;
+        pendingOrigin = null;
+        localize(document.documentElement.lang, 'share-title');
+        showShare(panelPath, { linked: true });
+        openBrowser.focus();
+      });
+
+      byId('cancel').addEventListener('click', () => {
+        pendingOrigin = null;
+        localize(document.documentElement.lang, 'share-title');
+        showShare(panelPath);
+        (savedOrigin ? openBrowser : openApp).focus();
+      });
 
       window.addEventListener('hashchange', updateDestination);
       updateDestination();
