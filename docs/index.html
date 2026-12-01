@@ -113,7 +113,6 @@
         <summary id="setup-title">Link this browser</summary>
         <p id="setup-hint">Open Documentation in Home Assistant using this browser. Tap the link icon beside Search and choose Link this browser.</p>
       </details>
-      <p class="hint" id="linked-status" role="status" hidden>This browser is already linked.</p>
     </section>
     <section id="pairing" aria-labelledby="pair-title" hidden>
       <h1 id="pair-title">Link this browser</h1>
@@ -145,7 +144,6 @@
           'open-browser': 'Atvērt pārlūkprogrammā',
           'setup-title': 'Sasaistīt šo pārlūku',
           'setup-hint': 'Šajā pārlūkā atveriet dokumentāciju savā Home Assistant. Pieskarieties saites ikonai blakus meklēšanas laukam un izvēlieties «Sasaistīt šo pārlūku».',
-          'linked-status': 'Šis pārlūks jau ir sasaistīts.',
           'address-title': 'Home Assistant adrese',
           'pair-title': 'Sasaistīt šo pārlūku',
           'pair-hint': 'Saglabājiet šo Home Assistant adresi šajā pārlūkprogrammā, lai atvērtu rokasgrāmatu saites.',
@@ -161,7 +159,6 @@
           'open-browser': 'Открыть в браузере',
           'setup-title': 'Подключить этот браузер',
           'setup-hint': 'Откройте документацию Home Assistant в этом браузере. Нажмите значок ссылки рядом с поиском и выберите «Подключить этот браузер».',
-          'linked-status': 'Этот браузер уже подключён.',
           'address-title': 'Адрес Home Assistant',
           'pair-title': 'Подключить этот браузер',
           'pair-hint': 'Сохраните этот адрес Home Assistant в браузере для открытия ссылок на руководства.',
@@ -211,12 +208,11 @@
         for (const [id, label] of Object.entries(labels)) byId(id).textContent = label;
       }
 
-      function showShare(destination, linked = false) {
+      function showShare(destination) {
         shareDestination = destination;
         pairing.hidden = true;
         share.hidden = false;
         browserSetup.open = !savedOrigin();
-        byId('linked-status').hidden = !linked;
         openApp.href = `homeassistant://navigate${destination}`;
       }
 
@@ -245,8 +241,7 @@
           const previousOrigin = savedOrigin();
           if (previousOrigin === pendingOrigin) {
             pendingOrigin = null;
-            localize(language || browserLanguage, 'share-title');
-            showShare(panelPath, true);
+            location.replace(new URL(panelPath, previousOrigin).href);
             return;
           }
           byId('pair-origin').textContent = pendingOrigin;
