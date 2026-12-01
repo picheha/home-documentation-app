@@ -66,15 +66,6 @@
     .hint p { margin: .45rem 0 0; }
     .error { margin: .8rem 0 0; color: var(--error); }
 
-    .origin {
-      display: block;
-      margin-bottom: 1rem;
-      padding: .65rem;
-      border: 1px solid var(--line);
-      border-radius: .55rem;
-      overflow-wrap: anywhere;
-    }
-
     .action {
       display: block;
       width: 100%;
@@ -114,20 +105,7 @@
         <p id="setup-hint">Open Documentation in Home Assistant using this browser. Tap the link icon beside Search and choose Link this browser.</p>
       </details>
     </section>
-    <section id="pairing" aria-labelledby="pair-title" hidden>
-      <h1 id="pair-title">Link this browser</h1>
-      <p id="pair-hint">Save this Home Assistant address in this browser for future guide links.</p>
-      <p id="replace-hint" hidden>This replaces the Home Assistant address currently saved in this browser.</p>
-      <details class="hint">
-        <summary id="address-title">Home Assistant address</summary>
-        <code class="origin" id="pair-origin" dir="ltr"></code>
-      </details>
-      <div class="choices">
-        <button class="action action-primary" id="save" type="button">Link this browser</button>
-        <button class="action" id="cancel" type="button">Cancel</button>
-      </div>
-      <p class="error" id="storage-error" role="alert" hidden>This browser could not save the address. Use a regular browser window with website storage enabled.</p>
-    </section>
+    <p class="error" id="storage-error" role="alert" hidden>This browser could not save the address. Use a regular browser window with website storage enabled.</p>
     <p class="error" id="invalid-link" role="alert" hidden>This documentation link is invalid. Open Documentation and copy the link again.</p>
     <noscript><p>Enable JavaScript to open this documentation link.</p></noscript>
   </main>
@@ -135,6 +113,7 @@
     (() => {
       const panelPath = '/60e09302_documentation';
       const addressKey = 'documentation.homeAssistantOrigin';
+      const linkButton = new URL('link-browser.html', location.href).href;
       const guidePattern = /^(?:(lv|ru)\/)?[a-z0-9][a-z0-9_-]*\.html$/i;
       const sectionPattern = /^[\p{L}\p{M}\p{N}_.:-]+$/u;
       const localizedLabels = {
@@ -144,12 +123,6 @@
           'open-browser': 'Atvērt pārlūkprogrammā',
           'setup-title': 'Sasaistīt šo pārlūku',
           'setup-hint': 'Šajā pārlūkā atveriet dokumentāciju savā Home Assistant. Pieskarieties saites ikonai blakus meklēšanas laukam un izvēlieties «Sasaistīt šo pārlūku».',
-          'address-title': 'Home Assistant adrese',
-          'pair-title': 'Sasaistīt šo pārlūku',
-          'pair-hint': 'Saglabājiet šo Home Assistant adresi šajā pārlūkprogrammā, lai atvērtu rokasgrāmatu saites.',
-          'replace-hint': 'Šī adrese aizstās pašreiz šajā pārlūkprogrammā saglabāto Home Assistant adresi.',
-          'save': 'Sasaistīt šo pārlūku',
-          'cancel': 'Atcelt',
           'storage-error': 'Pārlūkprogramma nevarēja saglabāt adresi. Izmantojiet parastu pārlūkprogrammas logu, kurā ir atļauta vietņu datu glabāšana.',
           'invalid-link': 'Dokumentācijas saite nav derīga. Atveriet dokumentāciju un vēlreiz nokopējiet saiti.'
         },
@@ -159,12 +132,6 @@
           'open-browser': 'Открыть в браузере',
           'setup-title': 'Подключить этот браузер',
           'setup-hint': 'Откройте документацию Home Assistant в этом браузере. Нажмите значок ссылки рядом с поиском и выберите «Подключить этот браузер».',
-          'address-title': 'Адрес Home Assistant',
-          'pair-title': 'Подключить этот браузер',
-          'pair-hint': 'Сохраните этот адрес Home Assistant в браузере для открытия ссылок на руководства.',
-          'replace-hint': 'Этот адрес заменит адрес Home Assistant, сохранённый в браузере.',
-          'save': 'Подключить этот браузер',
-          'cancel': 'Отмена',
           'storage-error': 'Браузеру не удалось сохранить адрес. Используйте обычное окно браузера, в котором разрешено хранение данных сайтов.',
           'invalid-link': 'Ссылка на документацию недействительна. Откройте документацию и скопируйте ссылку ещё раз.'
         }
@@ -172,12 +139,10 @@
       const byId = (id) => document.getElementById(id);
       const englishLabels = Object.fromEntries(Object.keys(localizedLabels.lv).map((id) => [id, byId(id).textContent]));
       const share = byId('share');
-      const pairing = byId('pairing');
       const openApp = byId('open-app');
       const openBrowser = byId('open-browser');
       const browserSetup = byId('browser-setup');
       const browserLanguage = (navigator.language || 'en').toLowerCase().split('-')[0];
-      let pendingOrigin = null;
       let shareDestination = panelPath;
 
       function parseOrigin(value) {
@@ -210,43 +175,46 @@
 
       function showShare(destination) {
         shareDestination = destination;
-        pairing.hidden = true;
         share.hidden = false;
         browserSetup.open = !savedOrigin();
         openApp.href = `homeassistant://navigate${destination}`;
       }
 
-      function updateDestination() {
+      function updateDestination(initialLoad = false) {
         const fragment = location.hash.slice(1);
         const params = new URLSearchParams(fragment);
         const keys = Array.from(params.keys());
         const invalid = byId('invalid-link');
-        pendingOrigin = null;
         invalid.hidden = true;
-        pairing.hidden = true;
         share.hidden = true;
         byId('storage-error').hidden = true;
 
         if (params.has('pair')) {
           const language = params.get('lang');
-          localize(language || browserLanguage, 'pair-title');
-          pendingOrigin = parseOrigin(params.get('pair'));
+          localize(language || browserLanguage, 'setup-title');
+          const origin = parseOrigin(params.get('pair'));
           history.replaceState(null, '', location.pathname + location.search);
-          if (!pendingOrigin || keys.length !== (language === null ? 1 : 2)
-            || (language !== null && !['en', 'lv', 'ru'].includes(language))) {
-            pendingOrigin = null;
+          if (!origin || keys.length !== (language === null ? 1 : 2)
+            || (language !== null && !['en', 'lv', 'ru'].includes(language))
+            || window.top !== window) {
             invalid.hidden = false;
             return;
           }
-          const previousOrigin = savedOrigin();
-          if (previousOrigin === pendingOrigin) {
-            pendingOrigin = null;
-            location.replace(new URL(panelPath, previousOrigin).href);
-            return;
+          if (savedOrigin() !== origin) {
+            if (!initialLoad || document.referrer !== linkButton) {
+              localize(language || browserLanguage, 'share-title');
+              showShare(panelPath);
+              browserSetup.open = true;
+              return;
+            }
+            try {
+              localStorage.setItem(addressKey, origin);
+            } catch {
+              byId('storage-error').hidden = false;
+              return;
+            }
           }
-          byId('pair-origin').textContent = pendingOrigin;
-          byId('replace-hint').hidden = !previousOrigin;
-          pairing.hidden = false;
+          location.replace(new URL(panelPath, origin).href);
           return;
         }
 
@@ -278,28 +246,8 @@
         }
       });
 
-      byId('save').addEventListener('click', () => {
-        if (!pendingOrigin) return;
-        try {
-          localStorage.setItem(addressKey, pendingOrigin);
-        } catch {
-          byId('storage-error').hidden = false;
-          return;
-        }
-        const destination = new URL(panelPath, pendingOrigin).href;
-        pendingOrigin = null;
-        location.replace(destination);
-      });
-
-      byId('cancel').addEventListener('click', () => {
-        pendingOrigin = null;
-        localize(document.documentElement.lang, 'share-title');
-        showShare(panelPath);
-        (savedOrigin() ? openBrowser : openApp).focus();
-      });
-
-      window.addEventListener('hashchange', updateDestination);
-      updateDestination();
+      window.addEventListener('hashchange', () => updateDestination());
+      updateDestination(true);
     })();
   </script>
 </body>
