@@ -62,6 +62,8 @@
     p { margin: 0 0 .75rem; }
     .choices { display: grid; gap: .65rem; }
     .hint { margin: .8rem 0 0; color: var(--muted); }
+    .hint summary { color: var(--accent); cursor: pointer; }
+    .hint p { margin: .45rem 0 0; }
     .error { margin: .8rem 0 0; color: var(--error); }
 
     .origin {
@@ -105,16 +107,22 @@
       <h1 id="share-title">Open Documentation</h1>
       <div class="choices">
         <a class="action action-primary" id="open-app">Open in Home Assistant app</a>
-        <a class="action" id="open-browser" hidden>Open in browser</a>
+        <button class="action" id="open-browser" type="button">Open in browser</button>
       </div>
-      <p class="hint" id="setup-hint" hidden>To use your browser, open Documentation in your own Home Assistant and choose Link this browser. Then open this link again in the same browser.</p>
-      <p class="hint" id="linked-status" role="status" hidden>This browser is linked. Future guide links can open here.</p>
+      <details class="hint" id="browser-setup">
+        <summary id="setup-title">Link this browser</summary>
+        <p id="setup-hint">Open Documentation in Home Assistant using this browser. Tap the link icon beside Search and choose Link this browser.</p>
+      </details>
+      <p class="hint" id="linked-status" role="status" hidden>This browser is already linked.</p>
     </section>
     <section id="pairing" aria-labelledby="pair-title" hidden>
       <h1 id="pair-title">Link this browser</h1>
       <p id="pair-hint">Save this Home Assistant address in this browser for future guide links.</p>
       <p id="replace-hint" hidden>This replaces the Home Assistant address currently saved in this browser.</p>
-      <code class="origin" id="pair-origin" dir="ltr"></code>
+      <details class="hint">
+        <summary id="address-title">Home Assistant address</summary>
+        <code class="origin" id="pair-origin" dir="ltr"></code>
+      </details>
       <div class="choices">
         <button class="action action-primary" id="save" type="button">Link this browser</button>
         <button class="action" id="cancel" type="button">Cancel</button>
@@ -135,8 +143,10 @@
           'share-title': 'Atvērt dokumentāciju',
           'open-app': 'Atvērt lietotnē Home Assistant',
           'open-browser': 'Atvērt pārlūkprogrammā',
-          'setup-hint': 'Lai lietotu pārlūku, atveriet dokumentāciju savā Home Assistant un izvēlieties Sasaistīt šo pārlūku. Pēc tam vēlreiz atveriet šo saiti tajā pašā pārlūkā.',
-          'linked-status': 'Šī pārlūkprogramma ir saistīta. Turpmāk rokasgrāmatu saites varat atvērt šeit.',
+          'setup-title': 'Sasaistīt šo pārlūku',
+          'setup-hint': 'Šajā pārlūkā atveriet dokumentāciju savā Home Assistant. Pieskarieties saites ikonai blakus meklēšanas laukam un izvēlieties «Sasaistīt šo pārlūku».',
+          'linked-status': 'Šis pārlūks jau ir sasaistīts.',
+          'address-title': 'Home Assistant adrese',
           'pair-title': 'Sasaistīt šo pārlūku',
           'pair-hint': 'Saglabājiet šo Home Assistant adresi šajā pārlūkprogrammā, lai atvērtu rokasgrāmatu saites.',
           'replace-hint': 'Šī adrese aizstās pašreiz šajā pārlūkprogrammā saglabāto Home Assistant adresi.',
@@ -149,8 +159,10 @@
           'share-title': 'Открыть документацию',
           'open-app': 'Открыть в приложении Home Assistant',
           'open-browser': 'Открыть в браузере',
-          'setup-hint': 'Чтобы открывать ссылки в браузере, откройте документацию в своём Home Assistant и выберите «Подключить этот браузер». Затем снова откройте эту ссылку в том же браузере.',
-          'linked-status': 'Браузер привязан. Теперь ссылки на руководства можно открывать в нём.',
+          'setup-title': 'Подключить этот браузер',
+          'setup-hint': 'Откройте документацию Home Assistant в этом браузере. Нажмите значок ссылки рядом с поиском и выберите «Подключить этот браузер».',
+          'linked-status': 'Этот браузер уже подключён.',
+          'address-title': 'Адрес Home Assistant',
           'pair-title': 'Подключить этот браузер',
           'pair-hint': 'Сохраните этот адрес Home Assistant в браузере для открытия ссылок на руководства.',
           'replace-hint': 'Этот адрес заменит адрес Home Assistant, сохранённый в браузере.',
@@ -166,13 +178,10 @@
       const pairing = byId('pairing');
       const openApp = byId('open-app');
       const openBrowser = byId('open-browser');
-      const userAgent = navigator.userAgent || '';
-      const mobile = navigator.userAgentData?.mobile === true
-        || /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)
-        || (navigator.maxTouchPoints > 1 && (navigator.platform === 'MacIntel' || /Macintosh/i.test(userAgent)));
+      const browserSetup = byId('browser-setup');
       const browserLanguage = (navigator.language || 'en').toLowerCase().split('-')[0];
       let pendingOrigin = null;
-      let savedOrigin = null;
+      let shareDestination = panelPath;
 
       function parseOrigin(value) {
         if (!value || value.length > 300) return null;
@@ -186,10 +195,12 @@
         return null;
       }
 
-      try {
-        savedOrigin = parseOrigin(localStorage.getItem(addressKey));
-      } catch {
-        // App links remain available when local storage is unavailable.
+      function savedOrigin() {
+        try {
+          return parseOrigin(localStorage.getItem(addressKey));
+        } catch {
+          return null;
+        }
       }
 
       function localize(language, titleId) {
@@ -200,20 +211,13 @@
         for (const [id, label] of Object.entries(labels)) byId(id).textContent = label;
       }
 
-      function showShare(destination, { follow = false, linked = false } = {}) {
+      function showShare(destination, linked = false) {
+        shareDestination = destination;
         pairing.hidden = true;
         share.hidden = false;
-        byId('setup-hint').hidden = Boolean(savedOrigin);
+        browserSetup.open = !savedOrigin();
         byId('linked-status').hidden = !linked;
         openApp.href = `homeassistant://navigate${destination}`;
-        openBrowser.hidden = !savedOrigin;
-        if (!savedOrigin) {
-          openBrowser.removeAttribute('href');
-          return;
-        }
-        const browserUrl = new URL(destination, savedOrigin).href;
-        openBrowser.href = browserUrl;
-        if (follow && !mobile) location.replace(browserUrl);
       }
 
       function updateDestination() {
@@ -238,8 +242,15 @@
             invalid.hidden = false;
             return;
           }
+          const previousOrigin = savedOrigin();
+          if (previousOrigin === pendingOrigin) {
+            pendingOrigin = null;
+            localize(language || browserLanguage, 'share-title');
+            showShare(panelPath, true);
+            return;
+          }
           byId('pair-origin').textContent = pendingOrigin;
-          byId('replace-hint').hidden = !savedOrigin || savedOrigin === pendingOrigin;
+          byId('replace-hint').hidden = !previousOrigin;
           pairing.hidden = false;
           return;
         }
@@ -259,8 +270,18 @@
         }
         const query = new URLSearchParams({ doc });
         if (section !== null) query.set('section', section);
-        showShare(`${panelPath}?${query}`, { follow: true });
+        showShare(`${panelPath}?${query}`);
       }
+
+      openBrowser.addEventListener('click', () => {
+        const address = savedOrigin();
+        if (address) {
+          location.assign(new URL(shareDestination, address).href);
+        } else {
+          browserSetup.open = true;
+          byId('setup-title').focus();
+        }
+      });
 
       byId('save').addEventListener('click', () => {
         if (!pendingOrigin) return;
@@ -270,18 +291,16 @@
           byId('storage-error').hidden = false;
           return;
         }
-        savedOrigin = pendingOrigin;
+        const destination = new URL(panelPath, pendingOrigin).href;
         pendingOrigin = null;
-        localize(document.documentElement.lang, 'share-title');
-        showShare(panelPath, { linked: true });
-        openBrowser.focus();
+        location.replace(destination);
       });
 
       byId('cancel').addEventListener('click', () => {
         pendingOrigin = null;
         localize(document.documentElement.lang, 'share-title');
         showShare(panelPath);
-        (savedOrigin ? openBrowser : openApp).focus();
+        (savedOrigin() ? openBrowser : openApp).focus();
       });
 
       window.addEventListener('hashchange', updateDestination);
